@@ -1,60 +1,58 @@
-// LOWTIDE — deterministic screenshot poses (?shot=1..4).
+// THE CLOCKMAKER'S LAST CUCKOO — deterministic screenshot poses (?shot=1..4).
 // Each pose sets the scene, the inventory and the dialogue line, then
 // freezes time, so the screenshot is a real render of the game's own
 // code in a known state — never edited or composited afterwards.
 
 var SHOT_POSES = {
-  // Cover: the hut, Mara at the desk, inkwell + compass in the satchel,
-  // the tide-chart line, three glowing hotspots.
+  // Cover: the workshop wide, Nadia at the workbench, Anselm by the great
+  // clock, three labelled hotspots, Anselm's opening line, brass key + oil
+  // can in the satchel.
   1: function () {
-    S.scene = 'hut';
-    S.inventory = ['inkwell', 'compass'];
-    S.flags.inkTaken = true;
-    S.flags.compassTaken = true;
-    S.flags.chartRead = true;
-    S.mara.x = 470; S.mara.y = 560; S.mara.facing = 1;
-    S.dialogue = DIALOGUE.chartRead;
+    S.scene = 'workshop';
+    S.inventory = ['key', 'oilcan'];
+    S.nadia.x = 470; S.nadia.y = 540; S.nadia.facing = 1;
+    S.dialogue = DIALOGUE.intro;
   },
-  // The flats: Finn remembers the oil, mid-conversation.
+  // The gear-wall moment: Anselm remembers the kindness.
   2: function () {
-    S.scene = 'flats';
-    S.inventory = ['inkwell', 'compass', 'oilcan'];
-    S.flags.inkTaken = true;
-    S.flags.compassTaken = true;
-    S.flags.oilFound = true;
-    S.flags.oilGiven = true;
-    S.flags.lanternNoted = true;
-    S.mara.x = 700; S.mara.y = 560; S.mara.facing = 1;
-    S.dialogue = {
-      speaker: 'Old Finn',
-      text: 'You oiled my bell, Mara, and I do not forget a kindness. Ring it when you are ready — the gulls will answer.',
-    };
+    S.scene = 'workshop';
+    S.inventory = ['key', 'oilcan', 'gear'];
+    S.flags.handFound = true;
+    S.flags.gearOiled = true;
+    S.flags.gearFound = true;
+    S.nadia.x = 560; S.nadia.y = 540; S.nadia.facing = -1;
+    S.dialogue = DIALOGUE.gearWallRemembered;
   },
-  // The inventory-use moment: the brass key on the tide-pool chest.
+  // Puzzle close-up: the chime mechanism, rotary dials, brass key armed.
   3: function () {
-    S.scene = 'flats';
-    S.inventory = ['inkwell', 'compass', 'key', 'fragment'];
-    S.flags.inkTaken = true;
-    S.flags.compassTaken = true;
-    S.flags.oilGiven = true;
-    S.flags.bellRung = true;
-    S.flags.keyDropped = true;
-    S.flags.keyTaken = true;
-    S.flags.chestOpen = true;
-    S.flags.fragmentGot = true;
-    S.gull.hasKey = false;
+    S.scene = 'chime';
+    S.inventory = ['key', 'oilcan', 'gear', 'hand'];
+    S.flags.handFound = true;
+    S.flags.gearFound = true;
+    S.flags.gearOiled = true;
+    S.flags.gearFitted = true;
+    S.flags.handFitted = true;
+    S.flags.springWound = true;
+    S.flags.rhymeHeard = true;
+    S.dials = [3, 7, 11];
     S.selected = 'key';
-    S.mara.x = 500; S.mara.y = 560; S.mara.facing = 1;
-    S.dialogue = DIALOGUE.chestOpens;
+    S.dialogue = DIALOGUE.rhymeTaught;
   },
-  // The win screen: the completed map.
+  // The win: midnight strikes, the cuckoo is out, festival lights blaze.
   4: function () {
     S.scene = 'win';
     S.won = true;
-    S.inventory = ['inkwell', 'compass'];
-    S.flags.inkTaken = true;
-    S.flags.compassTaken = true;
-    S.flags.fragmentGot = true;
+    S.cuckoo = 1;
+    S.inventory = ['key', 'oilcan'];
+    S.flags.handFound = true;
+    S.flags.gearFound = true;
+    S.flags.gearOiled = true;
+    S.flags.gearFitted = true;
+    S.flags.handFitted = true;
+    S.flags.springWound = true;
+    S.flags.chimeSet = true;
+    S.flags.bellRung = true;
+    S.nadia.x = 400; S.nadia.y = 540; S.nadia.facing = 1;
     S.dialogue = DIALOGUE.win;
   },
 };
@@ -66,6 +64,6 @@ function applyShotPose() {
   if (!SHOT_POSES[n]) return false;
   SHOT_POSES[n]();
   // Freeze the clock so the render is identical every run.
-  window.__lowtideFrozen = true;
+  window.__cuckooFrozen = true;
   return true;
 }

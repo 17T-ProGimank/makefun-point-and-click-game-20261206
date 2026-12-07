@@ -1,499 +1,660 @@
-// LOWTIDE — canvas painting: both scenes, the characters, the HUD.
-// Everything is drawn in code (canvas 2D, no external assets). Each
-// scene has one clear focal point: the map desk in the hut, the ferry
-// bell on the flats. Characters read by silhouette: Mara's wide-brim
-// hat and satchel, Finn's long coat and beard.
+// THE CLOCKMAKER'S LAST CUCKOO — rendering.
+// Everything is drawn in canvas code: layered painted scenes, big readable
+// characters, glowing labelled hotspots, the dialogue bar and the satchel.
+// One warm amber light (the great clock's face) is the focal point of the
+// navy/teal night. drawGame(ctx, t) draws the whole frame from state S.
 
-function drawGame(ctx, t) {
-  if (S.scene === 'win') { drawWinScreen(ctx, t); return; }
-  if (S.scene === 'hut') drawHut(ctx, t);
-  else drawFlats(ctx, t);
-  drawMara(ctx, t);
-  drawHotspotGlows(ctx, t);
-  drawTopBar(ctx);
-  drawDialogueBox(ctx);
-  drawInventory(ctx);
-  drawCursorLabel(ctx);
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
-// ---------- the hut ----------
-
-function drawHut(ctx, t) {
-  var wall = ctx.createLinearGradient(0, 0, 0, 640);
-  wall.addColorStop(0, PALETTE.wallLight);
-  wall.addColorStop(1, PALETTE.wallDark);
-  ctx.fillStyle = wall;
-  ctx.fillRect(0, 0, CANVAS_W, 640);
-
-  // Window: the dusk sea outside, Mara's reason for being here.
-  ctx.fillStyle = '#0e2430';
-  ctx.fillRect(70, 90, 170, 200);
-  var sky = ctx.createLinearGradient(0, 90, 0, 290);
-  sky.addColorStop(0, PALETTE.skyTop);
-  sky.addColorStop(1, PALETTE.skyLow);
-  ctx.fillStyle = sky;
-  ctx.fillRect(80, 100, 150, 180);
-  ctx.fillStyle = PALETTE.sea;
-  ctx.fillRect(80, 220, 150, 60);
-  ctx.fillStyle = '#f5ecd7';
-  ctx.beginPath(); ctx.arc(195, 130, 14, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#5a4028'; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(155, 100); ctx.lineTo(155, 280); ctx.moveTo(80, 190); ctx.lineTo(230, 190); ctx.stroke();
-  ctx.strokeStyle = PALETTE.woodDark; ctx.lineWidth = 8;
-  ctx.strokeRect(70, 90, 170, 200);
-
-  // Tide chart on the wall — a poster with wavy tide lines.
-  ctx.fillStyle = PALETTE.parchment;
-  ctx.fillRect(250, 150, 150, 170);
-  ctx.strokeStyle = PALETTE.woodDark; ctx.lineWidth = 4;
-  ctx.strokeRect(250, 150, 150, 170);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = 'bold 16px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText('TIDE CHART', 325, 178);
-  ctx.strokeStyle = PALETTE.teal; ctx.lineWidth = 3;
-  ctx.beginPath();
-  for (var x = 0; x <= 130; x += 4) {
-    var y = 230 + Math.sin(x / 18) * 22;
-    if (x === 0) ctx.moveTo(260 + x, y); else ctx.lineTo(260 + x, y);
-  }
-  ctx.stroke();
-  ctx.font = '12px Georgia, serif'; ctx.fillStyle = PALETTE.ink;
-  ctx.fillText('low 06:12', 295, 285);
-  ctx.fillText('HIGH AT DUSK', 330, 305);
-
-  // Shelf with the brass compass, top right.
-  ctx.fillStyle = PALETTE.wood;
-  ctx.fillRect(990, 230, 150, 14);
-  if (!S.flags.compassTaken) {
-    ctx.fillStyle = '#c9973f';
-    ctx.beginPath(); ctx.arc(1065, 200, 26, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f5ecd7';
-    ctx.beginPath(); ctx.arc(1065, 200, 20, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#b03a2a'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(1065, 200); ctx.lineTo(1078, 188); ctx.stroke();
-    ctx.strokeStyle = '#2b2620';
-    ctx.beginPath(); ctx.moveTo(1065, 200); ctx.lineTo(1055, 210); ctx.stroke();
-  }
-
-  // Door to the flats, right wall.
-  ctx.fillStyle = PALETTE.woodDark;
-  ctx.fillRect(1120, 240, 110, 300);
-  ctx.fillStyle = PALETTE.wood;
-  ctx.fillRect(1130, 250, 90, 290);
-  ctx.fillStyle = '#c9973f';
-  ctx.beginPath(); ctx.arc(1205, 400, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = PALETTE.woodDark; ctx.lineWidth = 3;
-  ctx.strokeRect(1130, 250, 90, 290);
-
-  // Hanging lantern: the warm light of the hut.
-  var flick = 0.85 + Math.sin(t * 3) * 0.06;
-  var glow = ctx.createRadialGradient(640, 120, 10, 640, 120, 260);
-  glow.addColorStop(0, 'rgba(255, 179, 71, ' + (0.35 * flick) + ')');
-  glow.addColorStop(1, 'rgba(255, 179, 71, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(380, 0, 520, 380);
-  ctx.strokeStyle = '#2b2620'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(640, 0); ctx.lineTo(640, 80); ctx.stroke();
-  ctx.fillStyle = '#2b2620';
-  ctx.fillRect(622, 80, 36, 44);
-  ctx.fillStyle = PALETTE.amber;
-  ctx.fillRect(628, 88, 24, 28);
-
-  // Floorboards.
-  ctx.fillStyle = PALETTE.floorDark;
-  ctx.fillRect(0, 540, CANVAS_W, 100);
-  ctx.strokeStyle = PALETTE.floorLight; ctx.lineWidth = 2;
-  for (var fx = 0; fx < CANVAS_W; fx += 90) {
-    ctx.beginPath(); ctx.moveTo(fx, 540); ctx.lineTo(fx, 640); ctx.stroke();
-  }
-  ctx.beginPath(); ctx.moveTo(0, 590); ctx.lineTo(CANVAS_W, 590); ctx.stroke();
-
-  // The map desk — the focal point. The unfinished map, the inkwell.
-  ctx.fillStyle = PALETTE.woodDark;
-  ctx.fillRect(540, 500, 300, 18);
-  ctx.fillStyle = PALETTE.wood;
-  ctx.fillRect(550, 518, 16, 90);
-  ctx.fillRect(814, 518, 16, 90);
-  ctx.fillStyle = PALETTE.parchment;
-  ctx.beginPath();
-  ctx.moveTo(570, 440); ctx.lineTo(820, 440); ctx.lineTo(810, 505); ctx.lineTo(580, 505);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = PALETTE.parchmentDark; ctx.lineWidth = 2;
-  ctx.stroke();
-  // Coastline drawn so far — and the blank stretch waiting for the fragment.
-  ctx.strokeStyle = PALETTE.teal; ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(585, 495); ctx.quadraticCurveTo(640, 450, 690, 480);
-  ctx.quadraticCurveTo(720, 495, 745, 470);
-  ctx.stroke();
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = 'italic 13px Georgia, serif'; ctx.textAlign = 'left';
-  ctx.fillText('the disappearing coast', 600, 462);
-  if (S.flags.fragmentGot) {
-    ctx.strokeStyle = PALETTE.teal;
-    ctx.beginPath();
-    ctx.moveTo(745, 470); ctx.quadraticCurveTo(780, 450, 800, 478);
-    ctx.stroke();
-    ctx.fillStyle = PALETTE.danger;
-    ctx.font = 'bold 12px Georgia, serif';
-    ctx.fillText('✦ last fragment fits here', 700, 500);
-  } else {
-    ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = PALETTE.danger; ctx.lineWidth = 2;
-    ctx.strokeRect(748, 448, 58, 40);
-    ctx.setLineDash([]);
-    ctx.fillStyle = PALETTE.danger;
-    ctx.font = 'bold 12px Georgia, serif';
-    ctx.fillText('? blank', 752, 500);
-  }
-  // Inkwell on the desk.
-  if (!S.flags.inkTaken) {
-    ctx.fillStyle = '#2b2620';
-    ctx.beginPath(); ctx.moveTo(700, 505); ctx.lineTo(704, 482); ctx.lineTo(726, 482); ctx.lineTo(730, 505); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#7fc9d9';
-    ctx.beginPath(); ctx.ellipse(715, 482, 11, 3, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // Quill.
-  ctx.strokeStyle = '#f5ecd7'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(760, 500); ctx.quadraticCurveTo(780, 470, 775, 455); ctx.stroke();
-}
-
-// ---------- the tidal flats ----------
-
-function drawFlats(ctx, t) {
-  var sky = ctx.createLinearGradient(0, 0, 0, 420);
-  sky.addColorStop(0, PALETTE.skyTop);
-  sky.addColorStop(0.6, '#7a6a7d');
-  sky.addColorStop(1, PALETTE.skyLow);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, CANVAS_W, 420);
-  // Low sun.
-  ctx.fillStyle = '#ffd9a0';
-  ctx.beginPath(); ctx.arc(1050, 330, 46, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255, 217, 160, 0.35)';
-  ctx.beginPath(); ctx.arc(1050, 330, 80, 0, Math.PI * 2); ctx.fill();
-  // Sea band with slow tide lines.
-  ctx.fillStyle = PALETTE.sea;
-  ctx.fillRect(0, 360, CANVAS_W, 90);
-  ctx.strokeStyle = PALETTE.seaLight; ctx.lineWidth = 3;
-  for (var i = 0; i < 3; i++) {
-    var wy = 380 + i * 22;
-    ctx.beginPath();
-    for (var x = 0; x <= CANVAS_W; x += 20) {
-      var y = wy + Math.sin(x / 90 + t * 0.8 + i) * 4;
-      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-  // Wet sand.
-  ctx.fillStyle = PALETTE.sand;
-  ctx.fillRect(0, 450, CANVAS_W, 190);
-  ctx.fillStyle = PALETTE.sandWet;
-  ctx.beginPath(); ctx.ellipse(640, 560, 560, 60, 0, 0, Math.PI * 2); ctx.fill();
-
-  // Stranded rowboat, left.
-  ctx.fillStyle = '#7a4a2c';
-  ctx.beginPath();
-  ctx.moveTo(120, 520); ctx.lineTo(350, 520); ctx.lineTo(320, 580); ctx.lineTo(150, 580);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5a3420';
-  ctx.fillRect(150, 545, 170, 10);
-  ctx.fillStyle = '#8a5a34';
-  ctx.fillRect(210, 505, 50, 14);
-  if (!S.flags.oilFound) {
-    ctx.fillStyle = '#5a6b52';
-    ctx.fillRect(255, 500, 26, 20);
-    ctx.fillStyle = PALETTE.amber;
-    ctx.fillRect(262, 492, 10, 8);
-  }
-
-  // Tide pool with the chest, centre.
-  var pool = ctx.createRadialGradient(625, 520, 10, 625, 520, 90);
-  pool.addColorStop(0, '#7fd4de');
-  pool.addColorStop(1, '#2e7f8c');
-  ctx.fillStyle = pool;
-  ctx.beginPath(); ctx.ellipse(625, 520, 110, 42, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#f5ecd7'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(625, 520, 110, 42, 0, 0, Math.PI * 2); ctx.stroke();
-  // The chest.
-  ctx.fillStyle = '#4a3220';
-  ctx.fillRect(585, 470, 80, 46);
-  ctx.fillStyle = '#6b4a2f';
-  ctx.fillRect(585, 470, 80, 14);
-  ctx.fillStyle = '#c9973f';
-  ctx.fillRect(620, 486, 10, 16);
-  if (S.flags.chestOpen) {
-    ctx.fillStyle = '#3a2a1c';
-    ctx.fillRect(585, 448, 80, 14);
-    ctx.fillStyle = 'rgba(255, 233, 168, 0.9)';
-    ctx.beginPath(); ctx.moveTo(600, 470); ctx.lineTo(650, 470); ctx.lineTo(640, 440); ctx.lineTo(610, 440); ctx.closePath(); ctx.fill();
-  }
-
-  // Gull's nest on a rock, left.
-  ctx.fillStyle = '#6b6b66';
-  ctx.beginPath(); ctx.ellipse(215, 300, 70, 26, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#8a7a4d'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(215, 292, 55, 14, 0, 0, Math.PI * 2); ctx.stroke();
-  // The gull, circling — it carries the key until the bell rings.
-  var gx = S.gull.x + Math.sin(t * 0.7) * 120;
-  var gy = S.gull.y + Math.cos(t * 0.5) * 24;
-  ctx.fillStyle = '#f5f5f0';
-  ctx.beginPath(); ctx.ellipse(gx, gy, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(gx - 18, gy - 6, 14, 5, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(gx + 18, gy - 6, 14, 5, 0.5, 0, Math.PI * 2); ctx.fill();
-  if (S.gull.hasKey) {
-    ctx.strokeStyle = '#c9973f'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(gx - 4, gy + 8); ctx.lineTo(gx + 8, gy + 16); ctx.stroke();
-    ctx.beginPath(); ctx.arc(gx - 5, gy + 9, 3, 0, Math.PI * 2); ctx.stroke();
-  }
-
-  // Ferry bell post — the focal point of the flats.
-  ctx.fillStyle = '#4a3220';
-  ctx.fillRect(1045, 240, 14, 220);
-  ctx.fillRect(1005, 240, 94, 12);
-  var bellGlow = ctx.createRadialGradient(1052, 300, 8, 1052, 300, 90);
-  bellGlow.addColorStop(0, S.flags.bellRung ? 'rgba(255, 179, 71, 0.5)' : 'rgba(255, 179, 71, 0.12)');
-  bellGlow.addColorStop(1, 'rgba(255, 179, 71, 0)');
-  ctx.fillStyle = bellGlow;
-  ctx.fillRect(962, 210, 180, 180);
-  ctx.fillStyle = '#c9973f';
-  ctx.beginPath();
-  ctx.moveTo(1022, 252); ctx.lineTo(1082, 252); ctx.lineTo(1074, 300); ctx.lineTo(1030, 300);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#8a6a25';
-  ctx.beginPath(); ctx.arc(1052, 306, 5, 0, Math.PI * 2); ctx.fill();
-  // Rusty rope.
-  ctx.strokeStyle = S.flags.oilGiven ? '#c9973f' : '#7a5a3a'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(1082, 260); ctx.lineTo(1096, 330); ctx.stroke();
-
-  // Old Finn by the bell.
-  drawFinn(ctx, 880, 560, t);
-}
-
-// ---------- characters ----------
-
-function drawMara(ctx, t) {
-  var m = S.mara;
-  var bob = m.walking ? Math.abs(Math.sin(t * 10)) * 3 : Math.sin(t * 2) * 1.5;
-  var x = m.x, y = m.y - bob;
-  ctx.save();
-  ctx.translate(x, y);
-  // Shadow.
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-  ctx.beginPath(); ctx.ellipse(0, 6, 30, 7, 0, 0, Math.PI * 2); ctx.fill();
-  // Coat — a long silhouette.
-  ctx.fillStyle = '#274b52';
-  ctx.beginPath();
-  ctx.moveTo(-14, -58); ctx.lineTo(14, -58); ctx.lineTo(20, 0); ctx.lineTo(-20, 0);
-  ctx.closePath(); ctx.fill();
-  // Satchel on her hip.
-  ctx.fillStyle = '#6b4a2f';
-  ctx.fillRect(m.facing === 1 ? 8 : -24, -34, 16, 20);
-  ctx.fillStyle = '#c9973f';
-  ctx.fillRect(m.facing === 1 ? 8 : -24, -34, 16, 4);
-  // Head.
-  ctx.fillStyle = '#e8b98d';
-  ctx.beginPath(); ctx.arc(0, -68, 11, 0, Math.PI * 2); ctx.fill();
-  // Wide-brim hat — her silhouette.
-  ctx.fillStyle = '#1d2f33';
-  ctx.beginPath(); ctx.ellipse(0, -76, 30, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-12, -76); ctx.lineTo(-9, -94); ctx.lineTo(9, -94); ctx.lineTo(12, -76);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = PALETTE.amber;
-  ctx.fillRect(-12, -80, 24, 3);
-  // Legs while walking.
-  if (m.walking) {
-    var swing = Math.sin(t * 10) * 8;
-    ctx.strokeStyle = '#1d2f33'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-6 + swing, 8); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(6 - swing, 8); ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawFinn(ctx, x, y, t) {
-  var bob = Math.sin(t * 1.4) * 1.5;
-  ctx.save();
-  ctx.translate(x, y - bob);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
-  ctx.beginPath(); ctx.ellipse(0, 6, 34, 8, 0, 0, Math.PI * 2); ctx.fill();
-  // Long coat — Finn's silhouette.
-  ctx.fillStyle = '#3a2f28';
-  ctx.beginPath();
-  ctx.moveTo(-18, -84); ctx.lineTo(18, -84); ctx.lineTo(26, 0); ctx.lineTo(-26, 0);
-  ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5a4028';
-  ctx.fillRect(-4, -84, 8, 84);
-  // Head + beard.
-  ctx.fillStyle = '#d9a986';
-  ctx.beginPath(); ctx.arc(0, -96, 12, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e8e4da';
-  ctx.beginPath();
-  ctx.moveTo(-10, -92); ctx.lineTo(10, -92); ctx.lineTo(4, -66); ctx.lineTo(-4, -66);
-  ctx.closePath(); ctx.fill();
-  // Flat cap.
-  ctx.fillStyle = '#2b2620';
-  ctx.beginPath(); ctx.ellipse(0, -104, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, -106, 11, Math.PI, 0); ctx.fill();
-  // Walking stick.
-  ctx.strokeStyle = '#6b4a2f'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(28, -60); ctx.lineTo(32, 4); ctx.stroke();
-  ctx.restore();
-  // Name tag.
-  ctx.fillStyle = 'rgba(16, 29, 34, 0.85)';
-  roundRect(ctx, x - 44, y - 140, 88, 24, 6);
-  ctx.fill();
-  ctx.fillStyle = PALETTE.text;
-  ctx.font = 'bold 13px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText('Old Finn', x, y - 124);
-  ctx.textAlign = 'left';
-}
-
-// ---------- hotspots, HUD, dialogue ----------
-
-function drawHotspotGlows(ctx, t) {
-  var list = HOTSPOTS[S.scene] || [];
-  var pulse = 0.55 + Math.sin(t * 2.4) * 0.25;
-  for (var i = 0; i < list.length; i++) {
-    var h = list[i];
-    if (S.scene === 'hut' && h.id === 'inkwell' && S.flags.inkTaken) continue;
-    if (S.scene === 'hut' && h.id === 'compass' && S.flags.compassTaken) continue;
-    var cx = h.x + h.w / 2, cy = h.y + h.h / 2;
-    var isHover = hover.hotspot === h;
-    ctx.strokeStyle = isHover ? PALETTE.amber : 'rgba(255, 179, 71, ' + pulse + ')';
-    ctx.lineWidth = isHover ? 3.5 : 2;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, h.w / 2 + 8, h.h / 2 + 8, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // Label chip: the hotspot must read as usable at a glance.
-    ctx.font = 'bold 13px Georgia, serif';
-    var label = VERBS[h.verb].icon + ' ' + VERBS[h.verb].word + ' ' + h.label;
-    var tw = ctx.measureText(label).width;
-    var lx = Math.max(8, Math.min(CANVAS_W - tw - 28, cx - tw / 2 - 8));
-    var ly = h.y + h.h + 10;
-    // Keep the chip clear of the dialogue box: low hotspots label above.
-    var dialogueTop = CANVAS_H - 66 - 8 - 74 - 10;
-    if (ly + 24 > dialogueTop && h.y - 34 > 48) ly = h.y - 34;
-    ctx.fillStyle = 'rgba(16, 29, 34, 0.88)';
-    roundRect(ctx, lx, ly, tw + 16, 24, 6);
-    ctx.fill();
-    ctx.fillStyle = isHover ? PALETTE.amber : PALETTE.text;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(label, lx + 8, ly + 13);
-  }
-}
-
-function drawTopBar(ctx) {
-  ctx.fillStyle = 'rgba(16, 29, 34, 0.92)';
-  ctx.fillRect(0, 0, CANVAS_W, 44);
-  ctx.fillStyle = PALETTE.amber;
-  ctx.font = 'bold 19px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('LOWTIDE — The Cartographer’s Last Map', 16, 23);
-  ctx.fillStyle = PALETTE.muted;
-  ctx.font = 'italic 14px Georgia, serif'; ctx.textAlign = 'right';
-  ctx.fillText(objectiveLine(S), CANVAS_W - 16, 23);
-  ctx.textAlign = 'left';
-}
-
-function drawDialogueBox(ctx) {
-  if (!S.dialogue) return;
-  var boxW = 940, boxH = 74;
-  var bx = (CANVAS_W - boxW) / 2, by = CANVAS_H - 66 - 8 - boxH - 10;
-  ctx.fillStyle = 'rgba(242, 227, 194, 0.97)';
-  roundRect(ctx, bx, by, boxW, boxH, 10);
-  ctx.fill();
-  ctx.strokeStyle = PALETTE.woodDark; ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#7a4a2c';
-  ctx.font = 'bold 14px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(S.dialogue.speaker, bx + 18, by + 24);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = '16px Georgia, serif';
-  wrapText(ctx, S.dialogue.text, bx + 18, by + 46, boxW - 36, 20);
-}
-
-function wrapText(ctx, text, x, y, maxW, lineH) {
+function wrapText(ctx, text, maxW) {
   var words = text.split(' ');
+  var lines = [];
   var line = '';
-  var yy = y;
   for (var i = 0; i < words.length; i++) {
     var test = line ? line + ' ' + words[i] : words[i];
-    if (ctx.measureText(test).width > maxW && line) {
-      ctx.fillText(line, x, yy);
-      line = words[i];
-      yy += lineH;
-    } else {
-      line = test;
-    }
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = words[i]; }
+    else line = test;
   }
-  ctx.fillText(line, x, yy);
+  if (line) lines.push(line);
+  return lines;
 }
 
-function drawCursorLabel(ctx) {
-  var h = hover.hotspot;
-  if (!h || S.scene === 'win') return;
-  var label = VERBS[h.verb].word + ' ' + h.label;
-  ctx.font = 'bold 14px Georgia, serif';
-  var tw = ctx.measureText(label).width;
-  var lx = Math.max(8, Math.min(CANVAS_W - tw - 20, hover.x + 18));
-  var ly = Math.max(48, hover.y - 14);
-  ctx.fillStyle = 'rgba(16, 29, 34, 0.92)';
-  roundRect(ctx, lx, ly, tw + 16, 26, 6);
+function drawLabel(ctx, x, y, text) {
+  ctx.font = 'bold 13px Georgia, serif';
+  var w = ctx.measureText(text).width + 16;
+  ctx.fillStyle = 'rgba(8,16,32,0.85)';
+  rr(ctx, x - w / 2, y - 11, w, 22, 11);
   ctx.fill();
-  ctx.fillStyle = PALETTE.amber;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(label, lx + 8, ly + 14);
+  ctx.strokeStyle = PALETTE.amber;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.amberGlow;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 1);
 }
 
-// ---------- win screen ----------
+// ---- Characters ---------------------------------------------------------
 
-function drawWinScreen(ctx, t) {
-  var g = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-  g.addColorStop(0, '#123a44');
-  g.addColorStop(1, '#1f4a52');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-  // The completed map, large — the reward for finishing.
-  ctx.fillStyle = PALETTE.parchment;
+function drawNadia(ctx, x, y, facing, t, walking) {
+  var bob = walking ? Math.sin(t * 12) * 3 : Math.sin(t * 2) * 1.5;
   ctx.save();
-  ctx.translate(CANVAS_W / 2, 330);
-  ctx.rotate(-0.02);
-  ctx.fillRect(-330, -190, 660, 380);
-  ctx.strokeStyle = PALETTE.woodDark; ctx.lineWidth = 4;
-  ctx.strokeRect(-330, -190, 660, 380);
-  ctx.strokeStyle = PALETTE.teal; ctx.lineWidth = 4;
+  ctx.translate(x, y + bob);
+  ctx.scale(facing, 1);
+  // Dress: teal, flared, apron over it.
+  ctx.fillStyle = PALETTE.nadiaDress;
   ctx.beginPath();
-  ctx.moveTo(-300, 120);
-  ctx.quadraticCurveTo(-180, -40, -60, 60);
-  ctx.quadraticCurveTo(40, 130, 140, 20);
-  ctx.quadraticCurveTo(230, -70, 300, 40);
-  ctx.stroke();
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = 'bold 26px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText('THE COAST, CHARTED', 0, -140);
-  ctx.font = 'italic 16px Georgia, serif';
-  ctx.fillText('every cove · every sandbar · before the tide came home', 0, -110);
-  // Compass rose.
-  ctx.strokeStyle = '#b03a2a'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(240, -140); ctx.lineTo(240, -80); ctx.moveTo(210, -110); ctx.lineTo(270, -110); ctx.stroke();
-  ctx.fillStyle = PALETTE.ink; ctx.font = 'bold 15px Georgia, serif';
-  ctx.fillText('N', 240, -152);
-  // Small marks: boat, gull, bell.
-  ctx.font = '22px Georgia, serif';
-  ctx.fillText('⛵', -240, 60);
-  ctx.fillText('🕊', 60, -40);
-  ctx.fillText('🔔', 250, 90);
+  ctx.moveTo(-26, 0); ctx.lineTo(-16, -95); ctx.lineTo(16, -95); ctx.lineTo(26, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PALETTE.nadiaApron;
+  ctx.beginPath();
+  ctx.moveTo(-14, -8); ctx.lineTo(-10, -88); ctx.lineTo(10, -88); ctx.lineTo(14, -8);
+  ctx.closePath(); ctx.fill();
+  // Arms.
+  ctx.strokeStyle = '#e8b98f';
+  ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-12, -82); ctx.lineTo(-26, -52); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12, -82); ctx.lineTo(26, -52); ctx.stroke();
+  // Head, hair bun, face.
+  ctx.fillStyle = '#e8b98f';
+  ctx.beginPath(); ctx.arc(0, -112, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5a3d24';
+  ctx.beginPath(); ctx.arc(0, -116, 17, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(-13, -128, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1c2433';
+  ctx.beginPath(); ctx.arc(6, -114, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(13, -114, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#a34a3a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(9, -105, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  // Brass key on a ribbon at her waist.
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.fillRect(-2, -60, 4, 12);
+  ctx.beginPath(); ctx.arc(0, -64, 5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
+}
 
-  ctx.fillStyle = PALETTE.text;
-  ctx.font = 'bold 44px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText('The coast is charted.', CANVAS_W / 2, 580);
+function drawAnselm(ctx, x, y, facing, t) {
+  var bob = Math.sin(t * 1.5 + 2) * 1.5;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(facing, 1);
+  // Long violet coat.
+  ctx.fillStyle = PALETTE.anselmCoat;
+  ctx.beginPath();
+  ctx.moveTo(-30, 0); ctx.lineTo(-20, -110); ctx.lineTo(20, -110); ctx.lineTo(30, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = PALETTE.brass;
+  ctx.fillRect(-20, -110, 40, 6);
+  // Arms, one hand stroking his beard.
+  ctx.strokeStyle = '#e8cfa8';
+  ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-16, -96); ctx.lineTo(-28, -60); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(16, -96); ctx.lineTo(8, -78); ctx.stroke();
+  // Head, tall hat, spectacles, white beard.
+  ctx.fillStyle = '#e8cfa8';
+  ctx.beginPath(); ctx.arc(0, -128, 18, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2e2438';
+  ctx.fillRect(-20, -152, 40, 12);
+  ctx.fillRect(-14, -178, 28, 28);
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.fillRect(-14, -152, 28, 3);
+  // Beard.
+  ctx.fillStyle = '#f0ead8';
+  ctx.beginPath();
+  ctx.moveTo(-15, -120); ctx.quadraticCurveTo(0, -82, 15, -120);
+  ctx.quadraticCurveTo(0, -108, -15, -120);
+  ctx.fill();
+  // Spectacles.
+  ctx.strokeStyle = PALETTE.brassBright; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(-7, -130, 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(8, -130, 6, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-1, -130); ctx.lineTo(2, -130); ctx.stroke();
+  ctx.fillStyle = '#1c2433';
+  ctx.beginPath(); ctx.arc(-7, -130, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, -130, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawPip(ctx, x, y, facing, t) {
+  var tail = Math.sin(t * 3) * 8;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(facing, 1);
+  // Tail.
+  ctx.strokeStyle = PALETTE.catOrange; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-26, -8); ctx.quadraticCurveTo(-40, -26, -34, -40 + tail * 0.3); ctx.stroke();
+  // Body, sitting.
+  ctx.fillStyle = PALETTE.catOrange;
+  ctx.beginPath(); ctx.ellipse(0, -14, 26, 16, 0, 0, Math.PI * 2); ctx.fill();
+  // Head and ears.
+  ctx.beginPath(); ctx.arc(22, -30, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(12, -40); ctx.lineTo(15, -52); ctx.lineTo(21, -41); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(24, -42); ctx.lineTo(30, -53); ctx.lineTo(33, -41); ctx.closePath(); ctx.fill();
+  // Face, closed happy eyes.
+  ctx.strokeStyle = '#1c2433'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(18, -31, 3, Math.PI, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(27, -31, 3, Math.PI, Math.PI * 2); ctx.stroke();
+  // Cream chest and stripes.
+  ctx.fillStyle = PALETTE.cream;
+  ctx.beginPath(); ctx.ellipse(14, -12, 10, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#a34a2a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-8, -26); ctx.lineTo(-8, -6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(2, -28); ctx.lineTo(2, -8); ctx.stroke();
+  ctx.restore();
+}
+
+// ---- Item icons (drawn, never images) ------------------------------------
+
+function drawItemIcon(ctx, id, cx, cy, scale) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.lineWidth = 2.5;
+  if (id === 'key') {
+    ctx.strokeStyle = PALETTE.brassBright; ctx.fillStyle = PALETTE.brassBright;
+    ctx.beginPath(); ctx.arc(0, -6, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -6, 3, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.nightDeep; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(0, 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(7, 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 15); ctx.lineTo(7, 15); ctx.stroke();
+  } else if (id === 'oilcan') {
+    ctx.fillStyle = PALETTE.brass; ctx.strokeStyle = PALETTE.brassBright;
+    rr(ctx, -12, -6, 22, 18, 4); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10, -2); ctx.lineTo(18, -12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(-6, -12); ctx.stroke();
+    ctx.fillStyle = PALETTE.amberGlow;
+    ctx.beginPath(); ctx.arc(19, -13, 2.5, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'gear') {
+    ctx.fillStyle = PALETTE.brassBright; ctx.strokeStyle = PALETTE.brass;
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2;
+      ctx.save(); ctx.rotate(a); ctx.fillRect(-2.5, -18, 5, 7); ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.nightDeep; ctx.fill();
+  } else if (id === 'hand') {
+    ctx.strokeStyle = PALETTE.brassBright; ctx.fillStyle = PALETTE.brassBright;
+    ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(-3, -14); ctx.lineTo(0, -19); ctx.lineTo(3, -14); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 14, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---- Scenes ---------------------------------------------------------------
+
+function drawStars(ctx, t, count, top) {
+  ctx.fillStyle = '#f4ead0';
+  for (var i = 0; i < count; i++) {
+    var x = ((i * 173) % 1280);
+    var y = ((i * 97) % top) + 48;
+    var tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.8 + i));
+    ctx.globalAlpha = tw;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawGreatClock(ctx, cx, cy, r, t, fitted, wound) {
+  // Amber glow behind the clock: the room's one warm light.
+  var glow = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 2.1);
+  glow.addColorStop(0, 'rgba(242,181,68,0.45)');
+  glow.addColorStop(1, 'rgba(242,181,68,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(cx - r * 2.1, cy - r * 2.1, r * 4.2, r * 4.2);
+  // Case and face.
+  ctx.fillStyle = PALETTE.woodDark;
+  ctx.beginPath(); ctx.arc(cx, cy, r + 12, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = PALETTE.brass;
+  ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f8ecd0';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  // Numerals.
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = 'bold 20px Georgia, serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (var i = 1; i <= 12; i++) {
+    var a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.fillText(String(i), cx + Math.cos(a) * (r - 22), cy + Math.sin(a) * (r - 22));
+  }
+  // Hands: hour hand near twelve, minute hand only once fitted.
+  var hourA = (-Math.PI / 2) - 0.12;
+  ctx.strokeStyle = PALETTE.ink; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(hourA) * r * 0.45, cy + Math.sin(hourA) * r * 0.45); ctx.stroke();
+  if (fitted) {
+    var minA = -Math.PI / 2 + (wound ? 0.05 : -0.35);
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(minA) * r * 0.72, cy + Math.sin(minA) * r * 0.72); ctx.stroke();
+  } else {
+    // The empty socket where the minute hand belongs.
+    ctx.fillStyle = PALETTE.danger;
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = PALETTE.brass;
+  ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+  // Cuckoo door under the face.
+  ctx.fillStyle = PALETTE.wood;
+  rr(ctx, cx - 26, cy + r + 16, 52, 40, 6); ctx.fill();
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 2; ctx.stroke();
+  if (S.cuckoo > 0) {
+    ctx.fillStyle = '#7a9cc6';
+    ctx.beginPath(); ctx.arc(cx, cy + r + 26, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = PALETTE.amber;
+    ctx.beginPath(); ctx.moveTo(cx - 10, cy + r + 18); ctx.lineTo(cx - 16, cy + r + 8); ctx.lineTo(cx - 6, cy + r + 16); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + 10, cy + r + 18); ctx.lineTo(cx + 16, cy + r + 8); ctx.lineTo(cx + 6, cy + r + 16); ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawGearWall(ctx, t) {
+  // Three meshed gears on the left wall, turning once oiled.
+  var gears = [
+    { x: 130, y: 220, r: 52, teeth: 10, speed: 0.25 },
+    { x: 205, y: 300, r: 38, teeth: 8, speed: -0.34 },
+    { x: 120, y: 370, r: 30, teeth: 8, speed: 0.42 },
+  ];
+  for (var i = 0; i < gears.length; i++) {
+    var g = gears[i];
+    var missing = (i === 1 && !S.flags.gearFitted);
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    if (missing) { ctx.globalAlpha = 0.25; }
+    else if (S.flags.gearOiled) ctx.rotate(t * g.speed);
+    ctx.fillStyle = S.flags.gearOiled ? PALETTE.brassBright : '#8a6a3a';
+    for (var k = 0; k < g.teeth; k++) {
+      ctx.save(); ctx.rotate((k / g.teeth) * Math.PI * 2); ctx.fillRect(-4, -g.r - 8, 8, 10); ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, g.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = PALETTE.tealDark;
+    ctx.beginPath(); ctx.arc(0, 0, g.r * 0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if (!S.flags.gearFitted) {
+    // The empty socket, dashed-free: a dark ring with a small amber label.
+    ctx.strokeStyle = PALETTE.amber; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(205, 300, 40, 0, Math.PI * 2); ctx.stroke();
+    drawLabel(ctx, 205, 258, 'missing gear');
+  }
+}
+
+function drawWorkshop(ctx, t) {
+  // Wall, floor, moon window.
+  ctx.fillStyle = PALETTE.tealWall;
+  ctx.fillRect(0, SCENE_TOP, CANVAS_W, SCENE_BOTTOM - SCENE_TOP);
+  ctx.fillStyle = PALETTE.tealDark;
+  for (var i = 0; i < 6; i++) ctx.fillRect(0, SCENE_TOP + 60 + i * 80, CANVAS_W, 3);
+  ctx.fillStyle = PALETTE.woodDark;
+  ctx.fillRect(0, 540, CANVAS_W, SCENE_BOTTOM - 540);
+  ctx.fillStyle = PALETTE.wood;
+  for (var f = 0; f < 12; f++) ctx.fillRect(f * 110, 540, 3, SCENE_BOTTOM - 540);
+  // Moon window.
+  ctx.fillStyle = PALETTE.nightDeep;
+  ctx.beginPath(); ctx.arc(125, 125, 62, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 5; ctx.stroke();
+  ctx.fillStyle = PALETTE.moon;
+  ctx.beginPath(); ctx.arc(125, 125, 40, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e0d3ae';
+  ctx.beginPath(); ctx.arc(112, 115, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(138, 135, 5, 0, Math.PI * 2); ctx.fill();
+  // Shelves with jars, books and the brass spare box.
+  ctx.fillStyle = PALETTE.wood;
+  ctx.fillRect(560, 270, 260, 10);
+  ctx.fillRect(560, 190, 260, 10);
+  var jarColors = ['#7a9cc6', '#c67a7a', '#8fbf8a', '#d9b45a'];
+  for (var j = 0; j < 4; j++) {
+    ctx.fillStyle = jarColors[j];
+    rr(ctx, 575 + j * 52, 232, 34, 38, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(580 + j * 52, 236, 6, 28);
+  }
+  ctx.fillStyle = '#6a4a7a'; ctx.fillRect(600, 150, 14, 40);
+  ctx.fillStyle = '#7a5a3a'; ctx.fillRect(618, 150, 14, 40);
+  ctx.fillStyle = '#3a6a5a'; ctx.fillRect(636, 150, 14, 40);
+  // Brass spare box (glows when the gear is still inside).
+  ctx.fillStyle = S.flags.gearFound ? PALETTE.woodLight : PALETTE.brassBright;
+  rr(ctx, 700, 150, 70, 40, 5); ctx.fill();
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 2; ctx.stroke();
+  // Gear wall, workbench, great clock.
+  drawGearWall(ctx, t);
+  ctx.fillStyle = PALETTE.wood;
+  ctx.fillRect(210, 470, 320, 18);
+  ctx.fillStyle = PALETTE.woodDark;
+  ctx.fillRect(225, 488, 14, 52);
+  ctx.fillRect(500, 488, 14, 52);
+  // Workbench drawer (open once the hand is found).
+  ctx.fillStyle = PALETTE.woodLight;
+  ctx.fillRect(300, 488, 190, 44);
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 2; ctx.strokeRect(300, 488, 190, 44);
+  if (S.flags.handFound) {
+    ctx.fillStyle = PALETTE.tealDark;
+    ctx.fillRect(310, 492, 170, 36);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = '13px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('empty — the hand is found', 395, 514);
+  } else {
+    ctx.fillStyle = PALETTE.brassBright;
+    ctx.beginPath(); ctx.arc(395, 510, 6, 0, Math.PI * 2); ctx.fill();
+  }
+  // Tools and springs scattered on the bench.
+  ctx.strokeStyle = PALETTE.brassBright; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(240, 462); ctx.lineTo(280, 462); ctx.stroke();
+  ctx.beginPath(); ctx.arc(470, 460, 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(490, 462, 6, 0, Math.PI * 2); ctx.stroke();
+  // The great clock: the room's warm focal point.
+  drawGreatClock(ctx, 1000, 300, 105, t, S.flags.handFitted, S.flags.springWound);
+  // Stairs to the tower (appear once the chime is set).
+  if (S.flags.chimeSet) {
+    ctx.fillStyle = PALETTE.wood;
+    for (var s = 0; s < 4; s++) ctx.fillRect(1180 - s * 4, 540 - s * 22, 100, 16);
+    ctx.fillStyle = PALETTE.amberGlow;
+    ctx.font = 'bold 14px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('▲ tower', 1230, 420);
+  }
+  // Characters.
+  drawPip(ctx, S.pip.x, S.pip.y, S.pip.facing, t);
+  drawAnselm(ctx, S.anselm.x, S.anselm.y, S.anselm.facing, t);
+  var walking = S.nadia.walkTarget !== null;
+  drawNadia(ctx, S.nadia.x, S.nadia.y, S.nadia.facing, t, walking);
+}
+
+function drawTower(ctx, t) {
+  // Midnight rooftop: navy sky, moon, town lights below.
+  ctx.fillStyle = PALETTE.night;
+  ctx.fillRect(0, SCENE_TOP, CANVAS_W, SCENE_BOTTOM - SCENE_TOP);
+  drawStars(ctx, t, 60, 300);
+  ctx.fillStyle = PALETTE.moon;
+  ctx.beginPath(); ctx.arc(1080, 130, 46, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e0d3ae';
+  ctx.beginPath(); ctx.arc(1065, 120, 9, 0, Math.PI * 2); ctx.fill();
+  // Rooftops and festival lights below.
+  ctx.fillStyle = '#0a1220';
+  for (var r = 0; r < 8; r++) {
+    var rx = r * 165;
+    ctx.beginPath();
+    ctx.moveTo(rx, 592); ctx.lineTo(rx, 500); ctx.lineTo(rx + 80, 460); ctx.lineTo(rx + 165, 500); ctx.lineTo(rx + 165, 592);
+    ctx.closePath(); ctx.fill();
+  }
+  var lightColors = ['#f2b544', '#e86a6a', '#7ac6a6', '#8aa8e8'];
+  for (var l = 0; l < 40; l++) {
+    ctx.fillStyle = lightColors[l % 4];
+    ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(t * 2 + l));
+    ctx.beginPath(); ctx.arc(40 + l * 31, 520 + ((l * 37) % 60), 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Bell frame and the great bell.
+  ctx.fillStyle = PALETTE.woodDark;
+  ctx.fillRect(500, 120, 280, 18);
+  ctx.fillRect(520, 120, 16, 240);
+  ctx.fillRect(744, 120, 16, 240);
+  var swing = S.bellSwing * Math.sin(t * 2.2) * 0.12;
+  ctx.save();
+  ctx.translate(640, 138);
+  ctx.rotate(swing);
+  ctx.fillStyle = PALETTE.bellGold;
+  ctx.beginPath();
+  ctx.moveTo(-70, 0); ctx.quadraticCurveTo(-85, 110, -95, 130);
+  ctx.lineTo(95, 130); ctx.quadraticCurveTo(85, 110, 70, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#a87c2e';
+  ctx.fillRect(-95, 122, 190, 12);
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.beginPath(); ctx.arc(0, 146, 12, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // The rope, hanging to the floor.
+  ctx.strokeStyle = '#d9c9a0'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(640, 150); ctx.lineTo(640, 520); ctx.stroke();
+  ctx.fillStyle = '#d9c9a0';
+  ctx.beginPath(); ctx.arc(640, 528, 10, 0, Math.PI * 2); ctx.fill();
+  // Nadia on the rooftop.
+  var walking = S.nadia.walkTarget !== null;
+  drawNadia(ctx, S.nadia.x, S.nadia.y, S.nadia.facing, t, walking);
+}
+
+function drawChime(ctx, t) {
+  // Close-up: the chime mechanism's brass plate and three rotary dials.
+  ctx.fillStyle = PALETTE.tealDark;
+  ctx.fillRect(0, SCENE_TOP, CANVAS_W, SCENE_BOTTOM - SCENE_TOP);
+  ctx.fillStyle = PALETTE.woodDark;
+  rr(ctx, 180, 90, 920, 440, 18); ctx.fill();
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 4; ctx.stroke();
+  // The step-back button: a real painted button, not an empty box.
+  ctx.fillStyle = PALETTE.wood;
+  rr(ctx, 60, 60, 120, 50, 8); ctx.fill();
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = PALETTE.amberGlow;
+  ctx.font = 'bold 20px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('← Back', 120, 92);
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = 'bold 26px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('THE CHIME MECHANISM', 640, 140);
+  ctx.font = 'italic 18px Georgia, serif';
+  ctx.fillStyle = PALETTE.amberGlow;
+  ctx.fillText('Anselm\'s rhyme: “Three for the moon, seven for the stars, twelve for the midnight bell.”', 640, 172);
+  var names = ['MOON', 'STAR', 'BELL'];
+  var icons = ['☾', '★', '♪'];
+  for (var i = 0; i < 3; i++) {
+    var cx = 405 + i * 235;
+    var cy = 310;
+    // Dial plate.
+    ctx.fillStyle = '#f8ecd0';
+    ctx.beginPath(); ctx.arc(cx, cy, 78, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 5; ctx.stroke();
+    var correct = S.dials[i] === [RHYME.moon, RHYME.star, RHYME.bell][i];
+    if (correct) {
+      ctx.strokeStyle = PALETTE.amber; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, 88, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Number and icon.
+    ctx.fillStyle = PALETTE.ink;
+    ctx.font = 'bold 44px Georgia, serif';
+    ctx.fillText(String(S.dials[i]), cx, cy - 4);
+    ctx.font = '26px Georgia, serif';
+    ctx.fillText(icons[i], cx, cy + 40);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = 'bold 18px Georgia, serif';
+    ctx.fillText(names[i] + ' DIAL', cx, cy + 112);
+    ctx.font = '14px Georgia, serif';
+    ctx.fillStyle = PALETTE.amberGlow;
+    ctx.fillText('click to turn', cx, cy + 134);
+  }
+  if (S.flags.chimeSet) {
+    ctx.fillStyle = PALETTE.amberGlow;
+    ctx.font = 'bold 22px Georgia, serif';
+    ctx.fillText('The chime sings true — three, seven, twelve!', 640, 500);
+  }
+}
+
+function drawWin(ctx, t) {
+  // Midnight: the clock strikes, the cuckoo is out, festival lights blaze.
+  ctx.fillStyle = PALETTE.night;
+  ctx.fillRect(0, SCENE_TOP, CANVAS_W, SCENE_BOTTOM - SCENE_TOP);
+  drawStars(ctx, t, 80, 320);
+  // Firework bursts.
+  var bursts = [[300, 180, '#f2b544'], [950, 150, '#e86a6a'], [640, 120, '#7ac6a6']];
+  for (var b = 0; b < bursts.length; b++) {
+    var bx = bursts[b][0], by = bursts[b][1];
+    ctx.strokeStyle = bursts[b][2];
+    ctx.globalAlpha = 0.7;
+    ctx.lineWidth = 2;
+    for (var k = 0; k < 10; k++) {
+      var a = (k / 10) * Math.PI * 2 + t * 0.4;
+      var rr2 = 26 + 10 * Math.sin(t * 2 + k);
+      ctx.beginPath();
+      ctx.moveTo(bx + Math.cos(a) * rr2 * 0.4, by + Math.sin(a) * rr2 * 0.4);
+      ctx.lineTo(bx + Math.cos(a) * rr2, by + Math.sin(a) * rr2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Festival light strings across the rooftops.
+  ctx.fillStyle = '#0a1220';
+  ctx.fillRect(0, 500, CANVAS_W, 92);
+  var lightColors = ['#f2b544', '#e86a6a', '#7ac6a6', '#8aa8e8'];
+  for (var l = 0; l < 48; l++) {
+    ctx.fillStyle = lightColors[l % 4];
+    ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(t * 2 + l));
+    ctx.beginPath(); ctx.arc(20 + l * 26, 516 + ((l * 29) % 40), 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // The great clock at midnight, cuckoo out, hands at twelve.
+  drawGreatClock(ctx, 640, 300, 110, t, true, true);
+  ctx.fillStyle = PALETTE.amberGlow;
+  ctx.font = 'bold 30px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('MIDNIGHT — the town clock strikes twelve!', 640, 130);
+  // Nadia and Anselm together under the clock.
+  drawAnselm(ctx, 880, 540, -1, t);
+  drawNadia(ctx, 400, 540, 1, t, false);
+  drawPip(ctx, 520, 560, 1, t);
+}
+
+// ---- Chrome: top bar, hotspots, dialogue, satchel, tooltip ---------------
+
+function drawTopBar(ctx) {
+  ctx.fillStyle = PALETTE.nightDeep;
+  ctx.fillRect(0, 0, CANVAS_W, TOP_BAR_H);
+  ctx.fillStyle = PALETTE.brass;
+  ctx.fillRect(0, TOP_BAR_H - 3, CANVAS_W, 3);
   ctx.fillStyle = PALETTE.amber;
-  ctx.font = 'italic 20px Georgia, serif';
-  ctx.fillText('LOWTIDE — The Cartographer’s Last Map · click to play again', CANVAS_W / 2, 620);
-  ctx.textAlign = 'left';
-  drawInventory(ctx);
+  ctx.font = 'bold 17px Georgia, serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(currentAct(), 20, TOP_BAR_H / 2 + 1);
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = '16px Georgia, serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(currentObjective(), CANVAS_W - 20, TOP_BAR_H / 2 + 1);
+}
+
+function drawHotspotLabels(ctx, t) {
+  var list = currentHotspots();
+  var pulse = 0.55 + 0.35 * Math.sin(t * 3);
+  for (var i = 0; i < list.length; i++) {
+    var h = list[i];
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = PALETTE.amberGlow;
+    ctx.lineWidth = 2;
+    rr(ctx, h.x, h.y, h.w, h.h, 12);
+    ctx.stroke();
+    ctx.restore();
+    drawLabel(ctx, h.x + h.w / 2, h.y - 8, h.label);
+  }
+}
+
+function drawDialogueBar(ctx) {
+  if (!S.dialogue) return;
+  ctx.fillStyle = 'rgba(8,16,32,0.94)';
+  ctx.fillRect(0, DIALOGUE_TOP, CANVAS_W, DIALOGUE_H);
+  ctx.fillStyle = PALETTE.brass;
+  ctx.fillRect(0, DIALOGUE_TOP, CANVAS_W, 2);
+  // Circular portrait.
+  var colors = portraitColors(S.dialogue.speaker);
+  ctx.fillStyle = colors.bg;
+  ctx.beginPath(); ctx.arc(52, DIALOGUE_TOP + DIALOGUE_H / 2, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = colors.trim; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = colors.face;
+  ctx.beginPath(); ctx.arc(52, DIALOGUE_TOP + 30, 11, 0, Math.PI * 2); ctx.fill();
+  if (S.dialogue.speaker === 'ANSELM') {
+    ctx.fillStyle = colors.beard;
+    ctx.beginPath(); ctx.moveTo(42, DIALOGUE_TOP + 34); ctx.quadraticCurveTo(52, DIALOGUE_TOP + 52, 62, DIALOGUE_TOP + 34); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2e2438';
+    ctx.fillRect(40, DIALOGUE_TOP + 12, 24, 6);
+  } else if (S.dialogue.speaker === 'PIP') {
+    ctx.fillStyle = colors.bg;
+    ctx.beginPath(); ctx.moveTo(44, DIALOGUE_TOP + 22); ctx.lineTo(46, DIALOGUE_TOP + 12); ctx.lineTo(51, DIALOGUE_TOP + 20); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(54, DIALOGUE_TOP + 20); ctx.lineTo(59, DIALOGUE_TOP + 12); ctx.lineTo(61, DIALOGUE_TOP + 22); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle = colors.beard;
+    ctx.beginPath(); ctx.arc(52, DIALOGUE_TOP + 20, 11, Math.PI, Math.PI * 2); ctx.fill();
+  }
+  // Speaker in caps, then the line.
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = PALETTE.amber;
+  ctx.font = 'bold 14px Georgia, serif';
+  ctx.fillText(S.dialogue.speaker, 92, DIALOGUE_TOP + 24);
+  ctx.fillStyle = PALETTE.cream;
+  ctx.font = '17px Georgia, serif';
+  var lines = wrapText(ctx, S.dialogue.text, 1060);
+  if (lines.length > 2) lines = lines.slice(0, 2);
+  for (var i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], 92, DIALOGUE_TOP + 42 + i * 19);
+  }
+  ctx.fillStyle = PALETTE.amberGlow;
+  ctx.font = 'italic 13px Georgia, serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('click to continue ▸', CANVAS_W - 18, DIALOGUE_TOP + DIALOGUE_H - 10);
+}
+
+function drawSatchel(ctx) {
+  ctx.fillStyle = '#0a1424';
+  ctx.fillRect(0, SATCHEL_TOP, CANVAS_W, SATCHEL_H);
+  ctx.fillStyle = PALETTE.brass;
+  ctx.fillRect(0, SATCHEL_TOP, CANVAS_W, 2);
+  ctx.fillStyle = PALETTE.amber;
+  ctx.font = 'bold 14px Georgia, serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('CLOCKMAKER\'S SATCHEL', 20, SATCHEL_TOP + SATCHEL_H / 2);
+  var slots = satchelSlots();
+  for (var i = 0; i < slots.length; i++) {
+    var s = slots[i];
+    var selected = S.selected === s.id;
+    ctx.fillStyle = selected ? 'rgba(242,181,68,0.25)' : 'rgba(255,255,255,0.06)';
+    rr(ctx, s.x, s.y, s.w, s.h, 8); ctx.fill();
+    ctx.strokeStyle = selected ? PALETTE.amberGlow : PALETTE.brass;
+    ctx.lineWidth = selected ? 3 : 1.5;
+    ctx.stroke();
+    drawItemIcon(ctx, s.id, s.x + 22, s.y + s.h / 2, 1);
+    ctx.fillStyle = selected ? PALETTE.amberGlow : PALETTE.cream;
+    ctx.font = (selected ? 'bold ' : '') + '13px Georgia, serif';
+    ctx.fillText(ITEMS[s.id].name, s.x + 44, s.y + s.h / 2);
+  }
+  // The "Using: …" state, always visible when an item is armed.
+  ctx.textAlign = 'right';
+  if (S.selected) {
+    ctx.fillStyle = PALETTE.amberGlow;
+    ctx.font = 'bold 16px Georgia, serif';
+    ctx.fillText('Using: ' + ITEMS[S.selected].name, CANVAS_W - 20, SATCHEL_TOP + SATCHEL_H / 2);
+  } else {
+    ctx.fillStyle = 'rgba(245,233,200,0.55)';
+    ctx.font = 'italic 14px Georgia, serif';
+    ctx.fillText('Click an item, then click something to use it on.', CANVAS_W - 20, SATCHEL_TOP + SATCHEL_H / 2);
+  }
+}
+
+function drawTooltip(ctx) {
+  if (!S.tooltip || mouseX < 0) return;
+  ctx.font = 'bold 13px Georgia, serif';
+  var w = ctx.measureText(S.tooltip).width + 20;
+  var x = Math.max(10, Math.min(CANVAS_W - w - 10, mouseX + 16));
+  var y = Math.max(SCENE_TOP + 10, mouseY - 34);
+  ctx.fillStyle = 'rgba(8,16,32,0.92)';
+  rr(ctx, x, y, w, 26, 13); ctx.fill();
+  ctx.strokeStyle = PALETTE.amber; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = PALETTE.amberGlow;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(S.tooltip, x + 10, y + 14);
+}
+
+// ---- Frame ----------------------------------------------------------------
+
+function drawGame(ctx, t) {
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.fillStyle = PALETTE.night;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  if (S.scene === 'workshop') drawWorkshop(ctx, t);
+  else if (S.scene === 'tower') drawTower(ctx, t);
+  else if (S.scene === 'chime') drawChime(ctx, t);
+  else drawWin(ctx, t);
+  if (S.scene !== 'win') drawHotspotLabels(ctx, t);
+  drawTopBar(ctx);
+  drawDialogueBar(ctx);
+  drawSatchel(ctx);
+  drawTooltip(ctx);
 }

@@ -1,114 +1,50 @@
-// LOWTIDE — dialogue lines and Finn's memory.
-// Every line the game can say lives here, so the story is re-readable
-// from one file. Finn remembers what Mara did for him: his lines branch
-// on the flags in the world state, never on a random roll.
+// THE CLOCKMAKER'S LAST CUCKOO — dialogue.
+// One line at a time in a full-width bottom bar: speaker name in caps,
+// a circular portrait, and "click to continue". The game never queues
+// dialogue: a new line replaces the old one, and any click moves on.
 
 var DIALOGUE = {
   intro: {
-    speaker: 'Mara',
-    text: 'The tide returns at dusk. One map, one coast — and it is disappearing under my feet.',
+    speaker: 'ANSELM',
+    text: 'Nadia, my girl — the town clock must strike midnight for the Starlight Festival, and it has lost its minute hand. Find it, and mind Pip: he sits on everything important.',
   },
-  chartRead: {
-    speaker: 'Tide chart',
-    text: '"Low water 06:12. High water at dusk. The flats are walkable till the bell rings twice."',
+  gearWallRemembered: {
+    speaker: 'ANSELM',
+    text: 'You oiled my gears, Nadia — I do not forget a kindness, and neither does this old wall. Now the clock itself: its minute hand is still missing.',
   },
-  chartAgain: {
-    speaker: 'Mara',
-    text: 'Dusk. That is when the sea takes the flats back. I must be quick — and I must be finished.',
+  rhymeTaught: {
+    speaker: 'ANSELM',
+    text: 'Now the chime, girl. Remember my rhyme: Three for the moon, seven for the stars, twelve for the midnight bell.',
   },
-  inkwellTaken: {
-    speaker: 'Mara',
-    text: 'Ink, at last. A map is only a rumour without ink.',
-  },
-  compassTaken: {
-    speaker: 'Mara',
-    text: 'The brass compass — my grandfather’s. North is wherever this needle says it is.',
-  },
-  doorLocked: {
-    speaker: 'Mara',
-    text: 'The door sticks in the damp. One good shove… there. The flats are waiting.',
-  },
-  mapTooSoon: {
-    speaker: 'Mara',
-    text: 'The map is unfinished — a whole stretch of coast is still blank. I need the last fragment.',
-  },
-  rowboat: {
-    speaker: 'Mara',
-    text: 'Finn’s rowboat, high and dry. There’s an oil can wedged under the thwart — he’ll want this back.',
-  },
-  rowboatEmpty: {
-    speaker: 'Mara',
-    text: 'Nothing left in the boat but salt and a gull feather.',
-  },
-  nest: {
-    speaker: 'Mara',
-    text: 'A gull’s nest, lined with stolen shiny things. Something glints — but the gull is watching me.',
-  },
-  bellSilent: {
-    speaker: 'Mara',
-    text: 'The ferry bell. Its rope is stiff with rust — it will not ring until it is oiled.',
-  },
-  bellRings: {
-    speaker: 'Old Finn',
-    text: 'There she sings! The gulls always answer a bell — watch the sky, Mara.',
-  },
-  gullDropsKey: {
-    speaker: 'Mara',
-    text: 'A brass key, dropped from the sky! The gull must have stolen it from the tide-pool chest.',
-  },
-  chestLocked: {
-    speaker: 'Mara',
-    text: 'Locked tight, and the keyhole is shaped like a gull’s wing. I need the brass key.',
-  },
-  chestOpens: {
-    speaker: 'Mara',
-    text: 'The brass key turns. Inside: the last chart fragment, wrapped in oilcloth. The coast is almost whole.',
+  chimeSet: {
+    speaker: 'NADIA',
+    text: 'Three… seven… twelve — the chime mechanism sings! The rhyme was right. The clock is ready for midnight.',
   },
   win: {
-    speaker: 'Mara',
-    text: 'The coast is charted. Every cove, every sandbar — drawn before the tide came home.',
+    speaker: 'ANSELM',
+    text: 'Listen, Nadia — twelve strokes, true as sunrise. The town clock strikes midnight, and the festival begins. You did it, apprentice.',
+  },
+  pipPurr: {
+    speaker: 'PIP',
+    text: 'Pip purrs, tail high, and bats a loose screw across the bench — moral support, clockmaker style.',
   },
 };
 
-// Finn's greeting branches on what Mara has done for him. He remembers.
-function finnLine(state) {
-  if (state.flags.fragmentGot) {
-    return {
-      speaker: 'Old Finn',
-      text: 'You found the fragment, then. Go on — finish that map, Mara. The tide waits for no cartographer.',
-    };
-  }
-  if (state.flags.keyDropped) {
-    return {
-      speaker: 'Old Finn',
-      text: 'The gull dropped your key, did it? That bird owes me three buttons and a wedding ring. Take it — the chest is yours.',
-    };
-  }
-  if (state.flags.oilGiven) {
-    return {
-      speaker: 'Old Finn',
-      text: 'You oiled my bell, Mara, and I do not forget a kindness. Ring it when you are ready — the gulls will answer.',
-    };
-  }
-  if (state.flags.lanternNoted) {
-    return {
-      speaker: 'Old Finn',
-      text: 'My lantern’s wick is drowned and my bell is rusted stiff. Oil the bell, Mara, and the flats will tell you their secrets.',
-    };
-  }
-  return {
-    speaker: 'Old Finn',
-    text: 'Mara. The tide’s out and my boat’s stuck till it comes back. If you’re charting, mind the pools — the sea hides things in them.',
-  };
+// Show a dialogue line. speaker is shown in caps; text is the line.
+function say(speaker, text) {
+  S.dialogue = { speaker: speaker, text: text };
 }
 
-// The one-line objective shown in the top bar; it follows the puzzle chain.
-function objectiveLine(state) {
-  if (state.won) return 'The coast is charted.';
-  if (state.flags.fragmentGot) return 'Finish the map: use the fragment on the map in the hut.';
-  if (state.flags.keyDropped) return 'Use the brass key on the tide-pool chest.';
-  if (state.flags.oilGiven) return 'Ring the ferry bell — the gulls will answer.';
-  if (state.flags.oilFound) return 'Give the oil can to Old Finn.';
-  if (state.flags.inkTaken && state.flags.compassTaken) return 'Find oil for Finn’s bell — search the rowboat.';
-  return 'Take the inkwell and the brass compass, then read the tide chart.';
+// Advance (and clear) the current line. Returns true when a line was showing.
+function advanceDialogue() {
+  if (!S.dialogue) return false;
+  S.dialogue = null;
+  return true;
+}
+
+// Portrait colours per speaker, for the circular portrait in the bar.
+function portraitColors(speaker) {
+  if (speaker === 'ANSELM') return { bg: '#4a3a5e', face: '#e8cfa8', beard: '#f0ead8', trim: '#c9973f' };
+  if (speaker === 'PIP') return { bg: '#d98a3d', face: '#d98a3d', beard: '#f5e9c8', trim: '#5a3d24' };
+  return { bg: '#2e6f6a', face: '#e8b98f', beard: '#5a3d24', trim: '#f2b544' };
 }
