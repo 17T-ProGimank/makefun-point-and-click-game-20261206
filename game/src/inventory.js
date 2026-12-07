@@ -1,33 +1,60 @@
-// THE CLOCKMAKER'S LAST CUCKOO — inventory (the Clockmaker's Satchel).
-// The satchel strip along the bottom always shows what Nadia carries.
-// Click an item to arm it ("Using: Brass Key"); click it again, or press
-// Esc, to put it away. Using an item on a hotspot is how the puzzles work.
+// inventory.js — the inventory strip: what Lyra carries, arming an item,
+// and the take/use rules that keep puzzles story-chained.
+(function (global) {
+  'use strict';
 
-function selectItem(id) {
-  if (S.selected === id) S.selected = null;
-  else S.selected = id;
-  chimeSound('select');
-}
+  var MAX_SLOTS = 6;
 
-function clearSelection() { S.selected = null; }
-
-// Where each carried item sits in the satchel strip, left to right.
-function satchelSlots() {
-  var slots = [];
-  var x = 250;
-  for (var i = 0; i < S.inventory.length; i++) {
-    slots.push({ id: S.inventory[i], x: x, y: SATCHEL_TOP + 8, w: 112, h: 48 });
-    x += 120;
+  function createInventory() {
+    return { items: [], armed: null };
   }
-  return slots;
-}
 
-// The item under a click in the satchel strip, or null.
-function itemAt(px, py) {
-  var slots = satchelSlots();
-  for (var i = 0; i < slots.length; i++) {
-    var s = slots[i];
-    if (px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h) return s.id;
+  function has(inv, id) {
+    return inv.items.indexOf(id) !== -1;
   }
-  return null;
-}
+
+  function add(inv, id) {
+    if (has(inv, id) || inv.items.length >= MAX_SLOTS) return false;
+    inv.items.push(id);
+    return true;
+  }
+
+  function remove(inv, id) {
+    var i = inv.items.indexOf(id);
+    if (i === -1) return false;
+    inv.items.splice(i, 1);
+    if (inv.armed === id) inv.armed = null;
+    return true;
+  }
+
+  // Click an item in the strip: arm it ("Using: Brass Key"), click again to put it away.
+  function toggleArm(inv, id) {
+    if (!has(inv, id)) return;
+    inv.armed = inv.armed === id ? null : id;
+  }
+
+  // Esc puts the armed item away.
+  function disarm(inv) {
+    inv.armed = null;
+  }
+
+  // Where each slot sits on the 1280x720 canvas (bottom strip).
+  function slotRect(index) {
+    var x = 150 + index * 108;
+    var y = global.CONFIG.H - global.CONFIG.HUD_H + 14;
+    return { x: x, y: y, w: 96, h: 68 };
+  }
+
+  function slotAt(inv, px, py) {
+    for (var i = 0; i < inv.items.length; i++) {
+      var r = slotRect(i);
+      if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return inv.items[i];
+    }
+    return null;
+  }
+
+  global.INVENTORY = {
+    createInventory: createInventory, has: has, add: add, remove: remove,
+    toggleArm: toggleArm, disarm: disarm, slotRect: slotRect, slotAt: slotAt,
+  };
+})(window);

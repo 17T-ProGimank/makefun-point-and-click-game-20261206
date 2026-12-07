@@ -1,69 +1,68 @@
-// THE CLOCKMAKER'S LAST CUCKOO — deterministic screenshot poses (?shot=1..4).
-// Each pose sets the scene, the inventory and the dialogue line, then
-// freezes time, so the screenshot is a real render of the game's own
-// code in a known state — never edited or composited afterwards.
+// shots.js — deterministic screenshot poses (?shot=1..4).
+// One job: set scene + inventory + dialogue so each screenshot is a real
+// render of the game's own code, showing the game at its best.
+(function (global) {
+  'use strict';
 
-var SHOT_POSES = {
-  // Cover: the workshop wide, Nadia at the workbench, Anselm by the great
-  // clock, three labelled hotspots, Anselm's opening line, brass key + oil
-  // can in the satchel.
-  1: function () {
-    S.scene = 'workshop';
-    S.inventory = ['key', 'oilcan'];
-    S.nadia.x = 470; S.nadia.y = 540; S.nadia.facing = 1;
-    S.dialogue = DIALOGUE.intro;
-  },
-  // The gear-wall moment: Anselm remembers the kindness.
-  2: function () {
-    S.scene = 'workshop';
-    S.inventory = ['key', 'oilcan', 'gear'];
-    S.flags.handFound = true;
-    S.flags.gearOiled = true;
-    S.flags.gearFound = true;
-    S.nadia.x = 560; S.nadia.y = 540; S.nadia.facing = -1;
-    S.dialogue = DIALOGUE.gearWallRemembered;
-  },
-  // Puzzle close-up: the chime mechanism, rotary dials, brass key armed.
-  3: function () {
-    S.scene = 'chime';
-    S.inventory = ['key', 'oilcan', 'gear', 'hand'];
-    S.flags.handFound = true;
-    S.flags.gearFound = true;
-    S.flags.gearOiled = true;
-    S.flags.gearFitted = true;
-    S.flags.handFitted = true;
-    S.flags.springWound = true;
-    S.flags.rhymeHeard = true;
-    S.dials = [3, 7, 11];
-    S.selected = 'key';
-    S.dialogue = DIALOGUE.rhymeTaught;
-  },
-  // The win: midnight strikes, the cuckoo is out, festival lights blaze.
-  4: function () {
-    S.scene = 'win';
-    S.won = true;
-    S.cuckoo = 1;
-    S.inventory = ['key', 'oilcan'];
-    S.flags.handFound = true;
-    S.flags.gearFound = true;
-    S.flags.gearOiled = true;
-    S.flags.gearFitted = true;
-    S.flags.handFitted = true;
-    S.flags.springWound = true;
-    S.flags.chimeSet = true;
-    S.flags.bellRung = true;
-    S.nadia.x = 400; S.nadia.y = 540; S.nadia.facing = 1;
-    S.dialogue = DIALOGUE.win;
-  },
-};
+  var D = global.DIALOGUE.LINES;
 
-// Apply ?shot=N before the first frame. Returns true when a pose applied.
-function applyShotPose() {
-  var params = new URLSearchParams(window.location.search);
-  var n = Number(params.get('shot'));
-  if (!SHOT_POSES[n]) return false;
-  SHOT_POSES[n]();
-  // Freeze the clock so the render is identical every run.
-  window.__cuckooFrozen = true;
-  return true;
-}
+  var POSES = {
+    // 1 — cover: observatory, Lyra, 3+ glowing labelled hotspots, dialogue, 2 items.
+    '1': function (state) {
+      state.scene = 'observatory';
+      state.lyra.x = 560; state.lyra.targetX = 560;
+      state.flags.chartRead = true;
+      state.flags.drawerOpen = true;
+      global.INVENTORY.add(state.inventory, 'key');
+      global.INVENTORY.add(state.inventory, 'shard');
+      state.flags.keyTaken = true;
+      state.flags.shardTaken = true;
+      state.dialogueSpeaker = 'Lyra';
+      state.dialogue = D.chartRead;
+    },
+    // 2 — terrace: Master Ivo, who remembers, mid-conversation.
+    '2': function (state) {
+      state.scene = 'terrace';
+      state.lyra.x = 620; state.lyra.targetX = 620;
+      state.flags.chartRead = true;
+      state.flags.ivoOiled = true;
+      state.flags.telescopeSwung = true;
+      state.flags.starmapGot = true;
+      global.INVENTORY.add(state.inventory, 'shard');
+      global.INVENTORY.add(state.inventory, 'starmap');
+      state.dialogueSpeaker = 'Master Ivo';
+      state.dialogue = global.DIALOGUE.ivoGreeting(state);
+    },
+    // 3 — orrery chamber: the puzzle moment, rings mid-alignment, the rhyme.
+    '3': function (state) {
+      state.scene = 'orrery';
+      state.lyra.x = 300; state.lyra.targetX = 300;
+      state.flags.orreryUnlocked = true;
+      state.rings = { moon: 3, stars: 7, bell: 11 };
+      global.INVENTORY.add(state.inventory, 'key');
+      global.INVENTORY.add(state.inventory, 'starmap');
+      state.flags.keyTaken = true;
+      state.dialogueSpeaker = 'Master Ivo';
+      state.dialogue = global.DIALOGUE.RHYME;
+    },
+    // 4 — win screen: the comet is charted.
+    '4': function (state) {
+      state.scene = 'win';
+      state.won = true;
+      state.flags.charted = true;
+      state.flags.ringsAligned = true;
+      state.flags.telescopeSwung = true;
+      global.INVENTORY.add(state.inventory, 'key');
+      global.INVENTORY.add(state.inventory, 'starmap');
+      state.dialogueSpeaker = 'Lyra';
+      state.dialogue = D.win;
+    },
+  };
+
+  function applyShot(state, shot) {
+    var pose = POSES[shot];
+    if (pose) pose(state);
+  }
+
+  global.SHOTS = { applyShot: applyShot, POSES: POSES };
+})(window);
